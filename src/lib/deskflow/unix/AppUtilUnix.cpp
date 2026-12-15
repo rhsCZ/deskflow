@@ -14,7 +14,7 @@
 #if WINAPI_XWINDOWS
 #include <X11/XKBlib.h>
 #include <deskflow/unix/XkbLayoutsParser.h>
-#elif defined(Q_OS_MAC)
+#elif defined(Q_OS_MACOS)
 #include <Carbon/Carbon.h>
 #include <platform/OSXAutoTypes.h>
 #endif
@@ -34,11 +34,6 @@ int AppUtilUnix::run()
   return app().runInner(&startStatic);
 }
 
-void AppUtilUnix::startNode()
-{
-  app().startNode();
-}
-
 std::vector<std::string> AppUtilUnix::getKeyboardLayoutList()
 {
   std::vector<std::string> layoutLangCodes;
@@ -46,7 +41,7 @@ std::vector<std::string> AppUtilUnix::getKeyboardLayoutList()
 #if WINAPI_XWINDOWS
   layoutLangCodes = XkbLayoutsParser::getXkbLanguageList();
 
-#elif defined(Q_OS_MAC)
+#elif defined(Q_OS_MACOS)
   CFStringRef keys[] = {kTISPropertyInputSourceCategory};
   CFStringRef values[] = {kTISCategoryKeyboardInputSource};
   AutoCFDictionary dict(
@@ -54,7 +49,7 @@ std::vector<std::string> AppUtilUnix::getKeyboardLayoutList()
   );
   AutoCFArray kbds(nullptr, CFRelease);
   {
-    std::lock_guard<std::mutex> lock(g_tisMutex);
+    std::scoped_lock lock(g_tisMutex);
     kbds = AutoCFArray(TISCreateInputSourceList(dict.get(), false), CFRelease);
   }
 
@@ -62,7 +57,7 @@ std::vector<std::string> AppUtilUnix::getKeyboardLayoutList()
     TISInputSourceRef keyboardLayout = (TISInputSourceRef)CFArrayGetValueAtIndex(kbds.get(), i);
     CFArrayRef layoutLanguages = nullptr;
     {
-      std::lock_guard<std::mutex> lock(g_tisMutex);
+      std::scoped_lock lock(g_tisMutex);
       layoutLanguages = (CFArrayRef)TISGetInputSourceProperty(keyboardLayout, kTISPropertyInputSourceLanguages);
     }
     char temporaryCString[128] = {0};
@@ -142,11 +137,11 @@ std::string AppUtilUnix::getCurrentLanguageCode()
 
   result = XkbLayoutsParser::convertLayoutToISO(result);
 
-#elif defined(Q_OS_MAC)
+#elif defined(Q_OS_MACOS)
   AutoTISInputSourceRef source(nullptr, CFRelease);
   CFArrayRef layoutLanguages = nullptr;
   {
-    std::lock_guard<std::mutex> lock(g_tisMutex);
+    std::scoped_lock lock(g_tisMutex);
     source = AutoTISInputSourceRef(TISCopyCurrentKeyboardInputSource(), CFRelease);
     if (source)
       layoutLanguages = (CFArrayRef)TISGetInputSourceProperty(source.get(), kTISPropertyInputSourceLanguages);
